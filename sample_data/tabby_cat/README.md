@@ -18,6 +18,9 @@ Files:
   Bort (LB) = Sheer, Batoks B1-B4 = Buttock 1-4, Shpunt (Shp.) = Rabbet, Kil
   (LK) = Keel, Vaterliniya VLI-VLVIII = WL I-VIII (VLV is the design waterline,
   KVL), D1, D2 = diagonals.
+- `offset_table.meta` - the grid of the model (the stations 510 mm apart, the
+  waterlines, the buttocks, the diagonals D1 and D2, the rabbet, the sheet
+  layout), loaded next to the CSV by `tutorial/project_tabby_cat_meta.py`.
 - `teoreticheskiy_chertezh_tebbi_ket.jpg` - the lines plan (profile, plan)
   and the table.
 - `konstruktivnyy_midel-shpangout_2.jpg` - the construction midship section;
@@ -36,7 +39,8 @@ Known about the hull (not in the table):
 
 `tutorial/project_tabby_cat.py` reads the table with
 `Model(csv, unit="mm")` and draws the profile, the plan and the body lines;
-see the assumptions in its docstring. The diagonals D1 and D2 are drawn in the
+see the assumptions in its docstring. `tutorial/project_tabby_cat_meta.py` is
+the same model with the grid read from `offset_table.meta`. The diagonals D1 and D2 are drawn in the
 construction midsection (`konstruktivnyy_midel-shpangout_2.jpg`): both lines
 start on the centerline 1700 mm above the baseline; D1 ends on the baseline
 1100 mm from the centerline, D2 ends 1850 mm from the centerline on the design
