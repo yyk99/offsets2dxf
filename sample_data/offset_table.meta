@@ -58,6 +58,12 @@ D1 = { row = "Diagonal 1", from = [0.0, -12.0], through = [36.0, -36.0] }
 D2 = { row = "D 2", from = [0.0, 0.0], through = [36.0, -36.0] }
 D3 = { row = "D 3", from = [0.0, 24.0], through = [60.0, -6.0] }
 
+# corrections of the table, the CSV file is kept as it is
+[patches]
+Profile = [
+  { station = "14", value = "4-8-4", was = "4-3-0 and 4-8-4", note = "the second value of the cell is the keel profile" },
+]
+
 # the second values of the "and" cells of the row, at the height
 [ghost_line]
 row = "Profile Plan"

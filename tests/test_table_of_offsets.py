@@ -138,14 +138,17 @@ class Test_MultiValue(unittest.TestCase):
             f("0-2-0", "ftin", "nope")
 
     def test_model_policy(self):
-        """Project 89 Profile at station 14 is "4-3-0 and 4-8-4", below the LWL."""
+        """Project 89 Profile Plan at station 16 is "0-3-2 and 0-5-0"; the
+        first value is used. (The Profile at station 14, also a two value
+        cell, is patched.)"""
         from project89 import Project89
 
         model = Project89()
-        self.assertEqual(-51.0, model.height_at("14", "Profile"))
+        # the plan rows are shifted by base_offset (120 inches)
+        self.assertEqual(120.0 + 3.25, model.height_at("16", "Profile Plan"))
         model.set_multi_value_policy("error")
         with self.assertRaises(ValueError):
-            model.height_at("14", "Profile")
+            model.height_at("16", "Profile Plan")
         with self.assertRaises(ValueError):
             model.set_multi_value_policy("nope")
 

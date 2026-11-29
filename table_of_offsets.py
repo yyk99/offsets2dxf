@@ -1556,13 +1556,15 @@ class Model:
             dxf.text((min(xx) - inch(12) + inch(1), wl_y + inch(1)), wl)
             dxf.text((max(xx) + inch(12) - inch(1), wl_y + inch(1)), wl)
 
-    def plot_waterline_plan_labels(self, dxf: object):
+    def plot_waterline_plan_labels(self, dxf: object, waterlines: list = None):
         """Label the waterline lines of the plan view with the name of the
         waterline: a text just beyond the end of each line with the greatest x
         (the lines are those of ``loft_line_n`` of ``waterline_row(name)``;
-        waterlines without a row in the table are skipped)."""
+        waterlines without a row in the table are skipped). ``waterlines``
+        limits the labels to these names (those of the lines that are drawn);
+        default: all of ``waterlines_positions``."""
         names = list(self._too["#"])
-        for name in self.waterlines_positions():
+        for name in waterlines if waterlines is not None else self.waterlines_positions():
             row = self.waterline_row(name)
             if row not in names:
                 continue

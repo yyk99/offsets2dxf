@@ -256,6 +256,61 @@ class Test_Project89BodyLines(unittest.TestCase):
         ]
         self.assertEqual(1, len(verticals))
 
+    def test_waterline_plan_labels(self):
+        """the waterlines drawn in the plan view are named at their end"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "p89.dxf")
+            self.project.save_model_as(out)
+            doc = ezdxf.readfile(out)
+        plan_y = self.project.plan_centerline_y()
+        texts = {
+            (t.dxf.text, round(t.dxf.insert.x, 6), round(t.dxf.insert.y, 6))
+            for t in doc.modelspace().query("TEXT")
+            if t.dxf.insert.y < plan_y + 20
+        }
+        drawn = [
+            "WL + 2'",
+            "WL + 1'",
+            'WL + 6"',
+            "LWL",
+            'WL - 6"',
+            "WL - 1'",
+            "WL - 2'",
+            "WL - 3'",
+            "WL - 4'",
+        ]
+        for name in drawn:
+            x, y = self.project.loft_line_n_sorted(
+                self.project.line_to_index(name)
+            )[-1]
+            self.assertIn(
+                (name, round(x + self.project.inches(1), 6), round(y, 6)), texts, name
+            )
+
+    def test_profile_at_station_14_is_the_second_value(self):
+        """the cell of the Profile at the station 14 has two values, the
+        second one is the keel profile ([patches] of the meta file)"""
+        x = self.project.station_positions()["14"]
+        offset = table_of_offsets.TableOfOffsets.offset2double
+        keel = dict(self.project.loft_line_n(5))
+        self.assertEqual(-offset("4-8-4"), keel[x])
+        self.assertEqual(
+            "4-3-0 and 4-8-4", self.project.patches()[0].was
+        )
+
+    def test_profile_view_has_the_keel_line(self):
+        """the Profile row (the keel) is drawn in the profile view"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "p89.dxf")
+            self.project.save_model_as(out)
+            doc = ezdxf.readfile(out)
+        keel = [tuple(p) for p in self.project.loft_line_n(5)]
+        drawn = [
+            [(round(x, 6), round(y, 6)) for x, y, *_ in e.points()]
+            for e in doc.modelspace().query("POLYLINE")
+        ]
+        self.assertIn([(round(x, 6), round(y, 6)) for x, y in keel], drawn)
+
     def test_body_lines_file_has_grid(self):
         """the body lines file shows the grid: base line, CL, waterlines and
         buttocks"""

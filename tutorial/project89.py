@@ -158,6 +158,8 @@ class Project89(table_of_offsets.Model):
             dxf.add_red_polyline(self.loft_line_n(2))
             dxf.add_red_polyline(self.loft_line_n(3))
             dxf.add_red_polyline(self.loft_line_n(4))
+            # the keel line of the profile view
+            dxf.add_red_polyline(self.loft_line_n(5))
             #
             dxf.add_red_polyline(self.loft_line_n(6))
             dxf.add_red_polyline(self.loft_line_n(7))
@@ -166,6 +168,11 @@ class Project89(table_of_offsets.Model):
             dxf.add_red_polyline(self.loft_line_n(10))
             dxf.add_red_polyline(self.loft_line_n(11))
             dxf.add_red_polyline(self.loft_line_n(12))
+            dxf.add_red_polyline(self.loft_line_n(13))
+            dxf.add_red_polyline(self.loft_line_n(14))
+            dxf.add_red_polyline(self.loft_line_n(15))
+            # the names of the waterlines drawn above (rows 7-15)
+            self.plot_waterline_plan_labels(dxf, list(self._too["#"][7:16]))
 
             # the ghost line: plan view, profile view (the body lines have it
             # as points)
