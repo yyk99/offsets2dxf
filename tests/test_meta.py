@@ -1413,3 +1413,56 @@ class Test_Patches(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError, msg=text):
                 self.model("[patches]\n" + text + "\n")
+
+
+class Test_BodyPlanStation(unittest.TestCase):
+    """The station the body plan centerline is on, instead of the widest"""
+
+    TABLE = "#,1,2,3\nHeight Sheer,100,100,100\nSheer,100,300,200\n"
+
+    def model(self, meta_text=""):
+        d = tempfile.mkdtemp()
+        csv = os.path.join(d, "t.csv")
+        with open(csv, "w") as f:
+            f.write(self.TABLE)
+        with open(os.path.join(d, "t.meta"), "w") as f:
+            f.write('[table]\nunit = "mm"\n[stations]\nspacing = 1000.0\n' + meta_text)
+        return table_of_offsets.Model(csv)
+
+    def origin(self, model, **kw):
+        model.loft_body_lines([("Sheer", "Height Sheer")], **kw)
+        return model.body_plan_centerline_x
+
+    def test_default_is_the_widest(self):
+        self.assertEqual(1000.0, self.origin(self.model(), sides="half"))
+
+    def test_meta_section(self):
+        m = self.model('[body_plan]\nstation = "3"\n')
+        self.assertEqual("3", m.body_plan_station())
+        self.assertEqual(2000.0, self.origin(m, sides="half"))
+
+    def test_argument_wins(self):
+        m = self.model('[body_plan]\nstation = "3"\n')
+        self.assertEqual(
+            0.0, self.origin(m, sides="half", centerline_station="1")
+        )
+
+    def test_unknown_station(self):
+        with self.assertRaises(KeyError):
+            self.model('[body_plan]\nstation = "9"\n')
+
+    def test_between_two_stations(self):
+        m = self.model('[body_plan]\nstation = "1"\ndx = 500.0\n')
+        self.assertEqual(500.0, self.origin(m, sides="half"))
+        # the argument gives another point
+        self.assertEqual(
+            1500.0,
+            self.origin(m, sides="half", centerline_station="2", centerline_dx=500.0),
+        )
+
+    def test_split_turns_at_the_point(self):
+        m = self.model('[body_plan]\nstation = "1"\ndx = 500.0\n')
+        lines = m.loft_body_lines([("Sheer", "Height Sheer")], sides="split")
+        # station 1 is aft of the point (left), 2 and 3 are forward (right)
+        self.assertTrue(all(x <= 500.0 for p in lines["1"] for x, _ in p))
+        self.assertTrue(all(x >= 500.0 for p in lines["2"] for x, _ in p))

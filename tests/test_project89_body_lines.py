@@ -18,6 +18,18 @@ class Test_Project89BodyLines(unittest.TestCase):
         from project89 import Project89
 
         self.project = Project89()
+        # the meta file centres the body plan between the stations 18 and 16;
+        # these tests are about the default: the widest station
+        self.project.set_body_plan_station(None)
+
+    def test_body_plan_between_the_stations_18_and_16(self):
+        project = type(self.project)()
+        self.assertEqual("18", project.body_plan_station())
+        project.body_lines("max_breadth", "half")
+        positions = project.station_positions()
+        self.assertEqual(
+            (positions["18"] + positions["16"]) / 2, project.body_plan_centerline_x
+        )
 
     def test_body_lines_per_station(self):
         lines = self.project.body_lines("max_breadth", "half")

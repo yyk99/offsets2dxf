@@ -114,6 +114,7 @@ says otherwise. Examples: `sample_data/offset_table.meta` (project 89) and
 | `[buttocks]` | `name = half-breadth` |
 | `[diagonals]` | `name = { row, from = [0, y0], through = [x1, y1] }`: the line from `(0, y0)` through `(x1, y1)`; the table cell is the distance along it to the hull |
 | `[keel]`, `[rabbet]`, `[chine]` | the table rows with the heights and half-breadths (`height_row`, `breadth_row`); for the keel and the rabbet also `siding` and `extra_points` (geometry that is not in the table) |
+| `[body_plan]` | `station`, `dx`: the body plan centerline is `dx` right of the station for `placement="max_breadth"` (default: the widest station) |
 | `[transom]` | a raked transom: `station` (its column) and the two `extra_points` that define the transom line in the profile view |
 | `[ghost_line]`, `[sheet]` | the second values of a row; the layout of the drawing (`y_origins`, `vertical_borders`) |
 | `[patches]` | corrections of cells: `"Row" = [{ station, value, was, note }]`; `was` must be the cell of the CSV, so a patch of a changed table fails |
@@ -166,7 +167,11 @@ in the profile and the plan view.
 `tutorial/project89.py`):
 
 - `placement="max_breadth"` (default) - the body plan centerline is on the
-  station with the greatest breadth, in the middle of the profile view;
+  station with the greatest breadth, in the middle of the profile view; a
+  station of your choice: `station = "18"`, `dx = 12.0` in `[body_plan]` of the
+  meta data file (`dx` to the right of the station, in the unit of the model:
+  a point between two stations), `Model.set_body_plan_station("18", 12.0)` or
+  the `centerline_station`, `centerline_dx` arguments (`"split"` turns from aft to forward at that station too);
   `"right"` - to the right of the profile view, clear of it;
   `"raw"` - no shift.
 - `sides` - `"half"`: the half-breadth only; `"both"`: both halves of

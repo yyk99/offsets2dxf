@@ -239,6 +239,7 @@ _META_KEYS = {
     "chine": {"height_row", "breadth_row"},
     "sheet": {"y_origins", "vertical_borders"},
     "transom": {"station", "extra_points"},
+    "body_plan": {"station", "dx"},
 }
 # the sections with one entry per name
 _META_NAMED = {"waterlines", "buttocks", "diagonals", "patches"}
@@ -639,6 +640,13 @@ class Model:
         self._bow_station = None
         if "bow_station" in meta_table:
             self.set_bow_station(meta_table["bow_station"])
+        self._body_plan_station = None
+        self._body_plan_dx = 0.0
+        if "station" in self._meta.get("body_plan", {}):
+            self.set_body_plan_station(
+                self._meta["body_plan"]["station"],
+                float(self._meta["body_plan"].get("dx", 0.0)),
+            )
         self._output_unit = None
 
     def _apply_patches(self):
@@ -768,6 +776,22 @@ class Model:
         if station is not None and station not in self.station_positions():
             raise KeyError("unknown station: %r" % (station,))
         self._bow_station = station
+
+    def set_body_plan_station(self, station: str, dx: float = 0.0):
+        """Put the centerline of the body plan ``dx`` to the right of this
+        station for ``placement="max_breadth"`` (also where ``sides="split"``
+        turns from aft to forward); ``dx`` is in the unit of the model, so a
+        point between two stations is possible. None (the default) is the
+        station with the greatest breadth. ``[body_plan] station, dx`` of the
+        meta data file."""
+        if station is not None and station not in self.station_positions():
+            raise KeyError("unknown station: %r" % (station,))
+        self._body_plan_station = station
+        self._body_plan_dx = dx
+
+    def body_plan_station(self):
+        """The station set by ``set_body_plan_station`` (None if not set)."""
+        return self._body_plan_station
 
     def bow_station(self):
         """The station set by ``set_bow_station`` (None if not set)."""
@@ -1745,6 +1769,8 @@ class Model:
         sides: str = None,
         bow_station: str = None,
         keel_link: bool = True,
+        centerline_station: str = None,
+        centerline_dx: float = None,
     ):
         """Return ``{station: [polyline, ...]}``: the body lines of every station.
 
@@ -1770,6 +1796,12 @@ class Model:
           is the end with the greater x in ``station_positions``.
 
         ``bow_station`` - overrides ``set_bow_station`` for this call.
+
+        ``centerline_station``, ``centerline_dx`` - the centerline of the body
+        plan is ``centerline_dx`` (default 0) to the right of this station for
+        ``placement="max_breadth"`` (and ``"split"`` turns there); they
+        override ``set_body_plan_station`` for this call. Default: the station
+        with the greatest breadth.
 
         ``keel_link`` - join the lowest point of every body line (the keel) to
         the centerline with a horizontal segment (a point (0, y) is appended
@@ -1845,6 +1877,15 @@ class Model:
                 (s for s in halves if halves[s]),
                 key=lambda s: max(x for x, _ in halves[s]),
             )
+        if centerline_station is None:
+            centerline_station = self._body_plan_station
+            if centerline_dx is None:
+                centerline_dx = self._body_plan_dx
+        pivot_x = positions[widest] if widest is not None else None
+        if centerline_station is not None:
+            if centerline_station not in positions:
+                raise KeyError("unknown station: %r" % (centerline_station,))
+            pivot_x = positions[centerline_station] + (centerline_dx or 0.0)
 
         def mirrored(poly):
             return [(-x, y) for x, y in poly]
@@ -1854,13 +1895,14 @@ class Model:
             something at ``x``: forward is toward the bow station (by
             default the greater x); the widest station is on both sides."""
             bow_x = positions[bow_station] if bow_station else float("inf")
-            if bow_x == positions[widest]:
+            if bow_x == pivot_x:
                 raise ValueError(
-                    "the bow station %r is the widest station" % (bow_station,)
+                    "the bow station %r is the centerline of the body plan"
+                    % (bow_station,)
                 )
-            if x == positions[widest]:
+            if x == pivot_x:
                 return (True, True)
-            forward = (x > positions[widest]) == (bow_x > positions[widest])
+            forward = (x > pivot_x) == (bow_x > pivot_x)
             return (not forward, forward)
 
         lines = {}
@@ -1899,7 +1941,7 @@ class Model:
                     extra_flags = (False, True)
                 elif sides == "both":
                     extra_flags = (True, True)
-                elif widest is not None:
+                elif pivot_x is not None:
                     extra_flags = split_flags(x)
                 else:
                     continue
@@ -1928,7 +1970,7 @@ class Model:
             keel = [p for p in keel if len(set(p)) > 1]
         chine = self._joined_points(chine_points, flags, positions)
 
-        x0 = self.body_plan_origin_x(lines, placement, gap, widest)
+        x0 = self.body_plan_origin_x(lines, placement, gap, pivot_x)
         self.body_plan_centerline_x = x0
         if x0 != 0:
             lines = {
@@ -2186,19 +2228,19 @@ class Model:
         return [p for polys in lines.values() for p in polys if p]
 
     def body_plan_origin_x(
-        self, lines: dict, placement: str, gap: float = None, widest: str = None
+        self, lines: dict, placement: str, gap: float = None, pivot_x: float = None
     ):
         """x position of the body plan centerline for the given placement.
 
         ``lines`` are the body lines relative to the centerline
-        (``{station: [polyline, ...]}``), ``widest`` is the station with the
-        greatest breadth.
+        (``{station: [polyline, ...]}``), ``pivot_x`` is the x of the station with the
+        greatest breadth (or the chosen centerline), None if there is none.
         """
         if gap is None:
             gap = self.inches(24.0)
         positions = self.station_positions()
         if placement == "max_breadth":
-            return positions[widest] if widest is not None else 0.0
+            return pivot_x if pivot_x is not None else 0.0
         if placement == "right":
             xs = [x for polys in lines.values() for p in polys for x, _ in p]
             left_extent = -min(xs) if xs and min(xs) < 0 else 0.0
