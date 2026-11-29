@@ -2095,6 +2095,30 @@ class Model:
             "body_diagonals": self.diagonal_segments(cl, sides != "half"),
         }
 
+    def body_plan_centerline_options(self, lines: dict, margin: float = None):
+        """Keyword arguments for ``plot_grid`` that draw the vertical
+        centerline of a body plan placed at a chosen location inside the
+        profile view (``set_body_plan_station``, ``[body_plan]``); ``{}`` if
+        the location is not chosen (the default, the widest station, has no
+        centerline). ``lines`` is as returned by ``loft_body_lines``."""
+        polylines = self.body_polylines(lines)
+        if (
+            self._body_plan_station is None
+            or not polylines
+            or self.body_plan_centerline_x is None
+        ):
+            return {}
+        if margin is None:
+            margin = self.inches(12.0)
+        ys = [y for p in polylines for _, y in p]
+        return {
+            "body_centerline": (
+                self.body_plan_centerline_x,
+                min(ys) - margin,
+                max(ys) + margin,
+            )
+        }
+
     def plot_body_plan_grid(self, dxf: object, lines: dict, margin: float = None):
         """Draw the grid of a body plan alone (no profile view) into ``dxf``:
         the base line, the waterlines (``waterlines_positions``) with their

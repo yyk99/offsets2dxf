@@ -146,6 +146,9 @@ class Project89(table_of_offsets.Model):
             # run the base line and the waterlines through the body plan,
             # draw the body plan centerline
             grid_options = self.body_plan_grid_options(body_lines, body_sides)
+        else:
+            # the centerline of a body plan at the location of [body_plan]
+            grid_options = self.body_plan_centerline_options(body_lines)
 
         with self.open_dxf(filename_dxf) as dxf:
             self.plot_grid(dxf, **grid_options)

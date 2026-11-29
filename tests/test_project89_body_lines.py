@@ -236,6 +236,26 @@ class Test_Project89BodyLines(unittest.TestCase):
             texts = [e.dxf.text for e in doc.modelspace() if e.dxftype() == "TEXT"]
             self.assertNotIn("CL", texts)
 
+    def test_centerline_at_the_chosen_location(self):
+        """the body plan centerline is drawn at [body_plan]: between the
+        stations 18 and 16"""
+        project = type(self.project)()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "p89.dxf")
+            project.save_model_as(out)
+            msp = ezdxf.readfile(out).modelspace()
+        x = project.body_plan_centerline_x
+        positions = project.station_positions()
+        self.assertEqual((positions["18"] + positions["16"]) / 2, x)
+        texts = [e for e in msp if e.dxftype() == "TEXT" and e.dxf.text == "CL"]
+        self.assertEqual(1, len(texts))
+        verticals = [
+            e
+            for e in msp.query("POLYLINE")
+            if {p[0] for p in e.points()} == {x}
+        ]
+        self.assertEqual(1, len(verticals))
+
     def test_body_lines_file_has_grid(self):
         """the body lines file shows the grid: base line, CL, waterlines and
         buttocks"""
