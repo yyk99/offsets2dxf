@@ -27,6 +27,7 @@ Classes:
 
 import argparse
 import collections
+import contextlib
 import copy
 import math
 import os
@@ -220,6 +221,12 @@ def length_to_offset(value: float, unit: str) -> str:
 EXTRA_POINT_SECTIONS = {"rabbet": "E", "keel": "K"}
 # the layer of the .dxf with the circles and the labels of the extra points
 EXTRA_POINT_LAYER = "extra_points"
+# the layers of the lofted lines of the views of the drawing
+VIEW_LAYERS = {
+    "profile": "red_profile_view",
+    "plan": "red_plan_view",
+    "body": "red_body_view",
+}
 
 # the extensions of a meta data file ("meta" and "grid" are synonyms)
 META_EXTENSIONS = (".meta", ".grid")
@@ -546,6 +553,8 @@ class BodyLines(dict):
     rabbet = ()
     keel = ()
     chine = ()
+    # the points of the ghost line, ``[(x, y, label)]``, label ``G<station>``
+    ghost_points = ()
     # the edges of the extra points with ``edge = true``, ``[polyline, ...]``
     # in the body plan: the horizontal line across the breadth of the element
     # at the height of the point
@@ -883,7 +892,7 @@ class Model:
     def plot_sheer_end_lines(self, dxf: object):
         """Draw ``sheer_end_plan_lines`` in the plan view."""
         for line in self.sheer_end_plan_lines():
-            dxf.add_red_polyline(line)
+            dxf.add_red_polyline(line, view="plan")
 
     def transom_station(self):
         """The name of the station column of the raked transom, from
@@ -961,9 +970,12 @@ class Model:
         through the points of the transom column (``transom_profile_line``,
         ``transom_plan_line``); nothing without ``[transom]``, and no line
         of fewer than two points."""
-        for line in (self.transom_profile_line(), self.transom_plan_line()):
+        for view, line in (
+            ("profile", self.transom_profile_line()),
+            ("plan", self.transom_plan_line()),
+        ):
             if line and len(line) > 1:
-                dxf.add_red_polyline(line)
+                dxf.add_red_polyline(line, view=view)
 
     def _transom_height(self, row: str, station: str, y: float):
         """The height of the point of the table row ``row`` at ``station``
@@ -1326,16 +1338,22 @@ class Model:
         ``extra_points`` the extra points of the elements (``E1``, ``E2``, ...
         for the rabbet, ``K1``, ... for the keel, see
         ``EXTRA_POINT_SECTIONS``) are marked in the views drawn."""
-        lines = []
+        lines = []  # (view, line)
         if profile:
-            lines += [self.keel_profile_line(), self.rabbet_profile_line()]
+            lines += [
+                ("profile", line)
+                for line in (self.keel_profile_line(), self.rabbet_profile_line())
+            ]
         if plan:
-            lines += [self.keel_plan_line(), self.rabbet_plan_line()]
+            lines += [
+                ("plan", line)
+                for line in (self.keel_plan_line(), self.rabbet_plan_line())
+            ]
         if plan and edges:
-            lines += self.edge_plan_lines()
-        for line in lines:
+            lines += [("plan", line) for line in self.edge_plan_lines()]
+        for view, line in lines:
             if line:
-                dxf.add_red_polyline(line)
+                dxf.add_red_polyline(line, view=view)
         if extra_points:
             for section, prefix in EXTRA_POINT_SECTIONS.items():
                 shift = self._plan_shift(section)
@@ -1752,7 +1770,7 @@ class Model:
             for p0, p1 in segments:
                 dxf.add_grid_polyline([p0, p1])
                 dxf.text((p1[0] + inch(1), p1[1] + inch(1)), name, height=text_height)
-        dxf.add_red_polyline([(x, y) for x, y, _, _ in points])
+        dxf.add_red_polyline([(x, y) for x, y, _, _ in points], view="body")
         for n, (x, y, breadth_src, height_src) in enumerate(points, 1):
             dxf.text(
                 (x + inch(1), y + inch(0.5)),
@@ -1972,6 +1990,19 @@ class Model:
             keel = [p for p in keel if len(set(p)) > 1]
         chine = self._joined_points(chine_points, flags, positions)
 
+        ghost_points = []  # (x, y, label) of the points of the ghost line
+        ghost = self.ghost_line()
+        if ghost:
+            for station in positions:
+                breadth = self.second_offset_at(station, ghost[0])
+                if breadth is None or station not in flags:
+                    continue
+                label = "G" + station
+                if flags[station][0]:
+                    ghost_points.append((-breadth, ghost[1], label))
+                if flags[station][1]:
+                    ghost_points.append((breadth, ghost[1], label))
+
         x0 = self.body_plan_origin_x(lines, placement, gap, pivot_x)
         self.body_plan_centerline_x = x0
         if x0 != 0:
@@ -1984,6 +2015,7 @@ class Model:
             keel = [[(x + x0, y) for x, y in p] for p in keel]
             chine = [[(x + x0, y) for x, y in p] for p in chine]
             extra_points = [(x + x0, y, label) for x, y, label in extra_points]
+            ghost_points = [(x + x0, y, label) for x, y, label in ghost_points]
             edges = [[(x + x0, y) for x, y in e] for e in edges]
         result = BodyLines(lines)
         result.sheer = sheer
@@ -1991,6 +2023,7 @@ class Model:
         result.keel = keel
         result.chine = chine
         result.extra_points = extra_points
+        result.ghost_points = ghost_points
         result.edges = edges
         return result
 
@@ -2174,6 +2207,7 @@ class Model:
         extra_points: bool = True,
         chine: bool = True,
         edges: bool = True,
+        ghost: bool = True,
     ):
         """Draw the body lines (as returned by ``loft_body_lines``) into
         ``dxf``. With ``labels`` the station name is written above the top end
@@ -2183,34 +2217,39 @@ class Model:
         ``body_keel_polylines``, with ``extra_points`` the extra points of the
         rabbet line are marked (``lines.extra_points``), with ``chine`` the
         chine line, see ``body_chine_polylines``, with ``edges`` the edges of
-        the extra points with ``edge = true`` (``lines.edges``).
+        the extra points with ``edge = true`` (``lines.edges``), with ``ghost`` the
+        points of the ghost line are marked and labelled ``G<station>``
+        (``lines.ghost_points``).
         """
         for station, polys in lines.items():
             for poly in polys:
                 if not poly:
                     continue
-                dxf.add_red_polyline(poly)
+                dxf.add_red_polyline(poly, view="body")
                 if labels:
                     # the highest point; the polylines run from the top down
                     x, y = max(poly, key=lambda pt: pt[1])
                     dxf.text((x, y + self.inches(1)), station, align="center")
         if sheer:
             for poly in self.body_sheer_polylines(lines):
-                dxf.add_red_polyline(poly)
+                dxf.add_red_polyline(poly, view="body")
         if rabbet:
             for poly in self.body_rabbet_polylines(lines):
-                dxf.add_red_polyline(poly)
+                dxf.add_red_polyline(poly, view="body")
         if keel:
             for poly in self.body_keel_polylines(lines):
-                dxf.add_red_polyline(poly)
+                dxf.add_red_polyline(poly, view="body")
         if chine:
             for poly in self.body_chine_polylines(lines):
-                dxf.add_red_polyline(poly)
+                dxf.add_red_polyline(poly, view="body")
         if edges:
             for poly in getattr(lines, "edges", ()):
-                dxf.add_red_polyline(poly)
+                dxf.add_red_polyline(poly, view="body")
         if extra_points:
             for x, y, label in getattr(lines, "extra_points", ()):
+                self._plot_extra_point(dxf, (x, y), label)
+        if ghost:
+            for x, y, label in getattr(lines, "ghost_points", ()):
                 self._plot_extra_point(dxf, (x, y), label)
 
     def body_sheer_polylines(self, lines: dict):
@@ -2375,7 +2414,7 @@ class Model:
         """Draw ``loft_diagonal_plan_lines`` into ``dxf``; with ``labels`` the
         name of the diagonal is written at the first point."""
         for name, poly in self.loft_diagonal_plan_lines().items():
-            dxf.add_red_polyline(poly)
+            dxf.add_red_polyline(poly, view="plan")
             if labels:
                 dxf.text(
                     (poly[0][0] + self.inches(1), poly[0][1] - self.inches(3)), name
@@ -2652,6 +2691,9 @@ class DXF:
         self._msp = self._doc.modelspace()
         self._doc.layers.add(name="grid", color=6)
         self._doc.layers.add(name="red", color=1)
+        for layer in VIEW_LAYERS.values():
+            self._doc.layers.add(name=layer, color=1)
+        self._view = None
         self._doc.layers.add(name="text", color=3)
         self._doc.layers.add(name=EXTRA_POINT_LAYER, color=4)
 
@@ -2680,9 +2722,33 @@ class DXF:
         """Add a 2D polyline ``[(x, y), ...]`` to the default layer."""
         self._msp.add_polyline2d(self._scaled(poly))
 
-    def add_red_polyline(self, poly: list):
-        """Add a 2D polyline to the ``red`` layer."""
-        self._msp.add_polyline2d(self._scaled(poly), dxfattribs={"layer": "red"})
+    @contextlib.contextmanager
+    def view(self, name: str):
+        """The lofted lines (``add_red_polyline``) added in this block are in
+        the layer of the view ``name``, one of ``VIEW_LAYERS`` (``"profile"``,
+        ``"plan"``, ``"body"``), unless they name their own ``view``."""
+        if name not in VIEW_LAYERS:
+            raise ValueError(
+                "unknown view %r, expected one of %s" % (name, tuple(VIEW_LAYERS))
+            )
+        previous, self._view = self._view, name
+        try:
+            yield self
+        finally:
+            self._view = previous
+
+    def add_red_polyline(self, poly: list, view: str = None):
+        """Add a 2D polyline to the ``red`` layer, or to the layer of the view
+        (``view``, else that of the enclosing ``view`` block, see
+        ``VIEW_LAYERS``): ``red_profile_view``, ``red_plan_view``,
+        ``red_body_view``."""
+        view = view or self._view
+        if view is not None and view not in VIEW_LAYERS:
+            raise ValueError(
+                "unknown view %r, expected one of %s" % (view, tuple(VIEW_LAYERS))
+            )
+        layer = VIEW_LAYERS[view] if view else "red"
+        self._msp.add_polyline2d(self._scaled(poly), dxfattribs={"layer": layer})
 
     def add_circle(self, center: tuple, radius: float, layer: str = "red"):
         """Add a circle (centre and radius in the source unit) to ``layer`` (default

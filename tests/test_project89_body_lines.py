@@ -298,6 +298,84 @@ class Test_Project89BodyLines(unittest.TestCase):
             "4-3-0 and 4-8-4", self.project.patches()[0].was
         )
 
+    def test_plan_view_has_the_rabbet_and_keel_lines(self):
+        """the Rabbet Plan and Profile Plan rows are drawn in the plan view"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "p89.dxf")
+            self.project.save_model_as(out)
+            doc = ezdxf.readfile(out)
+        drawn = [
+            [(round(x, 6), round(y, 6)) for x, y, *_ in e.points()]
+            for e in doc.modelspace().query("POLYLINE")
+        ]
+        for row in ("Rabbet Plan", "Profile Plan"):
+            line = self.project.loft_line_n(self.project.line_to_index(row))
+            self.assertIn([(round(x, 6), round(y, 6)) for x, y in line], drawn, row)
+
+    def test_ghost_points_are_marked_in_the_body_lines(self):
+        """the points of the ghost line (stations 20, 18 and 16) are marked
+        and labelled in the body view"""
+        # the centerline of the meta file is between the stations 18 and 16:
+        # the stations 20 and 18 are aft (left), 16 is forward (right)
+        project = type(self.project)()
+        lines = project.body_lines("max_breadth", "split")
+        cl = project.body_plan_centerline_x
+        self.assertEqual(
+            {
+                "G20": (cl - 3.0, -51.0),
+                "G18": (cl - 4.75, -51.0),
+                "G16": (cl + 5.0, -51.0),
+            },
+            {l: (x, y) for x, y, l in lines.ghost_points},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "p89_body.dxf")
+            project.save_body_lines_as(out)
+            msp = ezdxf.readfile(out).modelspace()
+        texts = {e.dxf.text for e in msp.query("TEXT")}
+        self.assertTrue({"G20", "G18", "G16"} <= texts)
+        circles = {
+            (round(e.dxf.center.x, 6), round(e.dxf.center.y, 6))
+            for e in msp.query("CIRCLE")
+        }
+        self.assertIn((round(cl + 5.0, 6), -51.0), circles)
+
+    def test_lines_are_in_the_layers_of_their_views(self):
+        """the lofted lines are in red_profile_view, red_plan_view and
+        red_body_view, none in the plain red layer"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "p89.dxf")
+            self.project.save_model_as(out)
+            doc = ezdxf.readfile(out)
+        msp = doc.modelspace()
+        layers = {}
+        for e in msp.query("POLYLINE"):
+            layers.setdefault(e.dxf.layer, []).append(
+                [(round(x, 6), round(y, 6)) for x, y, *_ in e.points()]
+            )
+        for layer in ("red_profile_view", "red_plan_view", "red_body_view"):
+            self.assertIn(layer, doc.layers)
+            self.assertTrue(layers.get(layer), layer)
+        self.assertNotIn("red", layers)
+
+        def line(row):
+            return [
+                (round(x, 6), round(y, 6))
+                for x, y in self.project.loft_line_n(self.project.line_to_index(row))
+            ]
+
+        self.assertIn(line("Profile"), layers["red_profile_view"])
+        self.assertIn(line("Rabbet"), layers["red_profile_view"])
+        self.assertIn(line("LWL"), layers["red_plan_view"])
+        self.assertIn(line("Rabbet Plan"), layers["red_plan_view"])
+        # a body line of a station
+        station_20 = [
+            [(round(x, 6), round(y, 6)) for x, y in poly]
+            for poly in self.project.body_lines()["20"]
+        ]
+        for poly in station_20:
+            self.assertIn(poly, layers["red_body_view"])
+
     def test_profile_view_has_the_keel_line(self):
         """the Profile row (the keel) is drawn in the profile view"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -416,7 +494,7 @@ class Test_Project89BodyLines(unittest.TestCase):
             out = os.path.join(tmp, "p89_body.dxf")
             self.project.save_body_lines_as(out)
             doc = ezdxf.readfile(out)
-            red = [e for e in doc.modelspace() if e.dxf.layer == "red"]
+            red = [e for e in doc.modelspace() if e.dxf.layer.startswith("red")]
             lines = self.project.body_lines()
             # the grid labels (CL, waterlines, buttocks) are texts as well
             texts = [
@@ -457,7 +535,7 @@ class Test_Project89BodyLines(unittest.TestCase):
             out = os.path.join(tmp, "project89_body.dxf")
             self.project.save_body_lines_as(out)  # the default: split
             doc = ezdxf.readfile(out)
-            red = [e for e in doc.modelspace() if e.dxf.layer == "red"]
+            red = [e for e in doc.modelspace() if e.dxf.layer.startswith("red")]
             # one polyline per station, two for the midship station, and the
             # sheer, rabbet and keel lines of each side
             self.assertEqual(19 + 2 + 2 + 2, len(red))

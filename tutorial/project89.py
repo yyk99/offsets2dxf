@@ -21,7 +21,7 @@ current directory) or DIR, tutorial_project89.dxf (everything),
 tutorial_project89_body_right.dxf (body plan to the right),
 tutorial_project89_body_split.dxf (aft/forward halves) and
 tutorial_project89_body.dxf (body lines only) and
-tutorial_project89_station14.dxf, _station16.dxf and _station18.dxf (the body line
+tutorial_project89_station14.dxf, _station16.dxf, _station18.dxf and _station20.dxf (the body line
 of the station with every point labelled).
 """
 
@@ -153,31 +153,26 @@ class Project89(table_of_offsets.Model):
         with self.open_dxf(filename_dxf) as dxf:
             self.plot_grid(dxf, **grid_options)
 
-            dxf.add_red_polyline(self.loft_line_n(0))
-            dxf.add_red_polyline(self.loft_line_n(1))
-            dxf.add_red_polyline(self.loft_line_n(2))
-            dxf.add_red_polyline(self.loft_line_n(3))
-            dxf.add_red_polyline(self.loft_line_n(4))
-            # the keel line of the profile view
-            dxf.add_red_polyline(self.loft_line_n(5))
-            #
-            dxf.add_red_polyline(self.loft_line_n(6))
-            dxf.add_red_polyline(self.loft_line_n(7))
-            dxf.add_red_polyline(self.loft_line_n(8))
-            dxf.add_red_polyline(self.loft_line_n(9))
-            dxf.add_red_polyline(self.loft_line_n(10))
-            dxf.add_red_polyline(self.loft_line_n(11))
-            dxf.add_red_polyline(self.loft_line_n(12))
-            dxf.add_red_polyline(self.loft_line_n(13))
-            dxf.add_red_polyline(self.loft_line_n(14))
-            dxf.add_red_polyline(self.loft_line_n(15))
+            # the profile view: the heights of the sheer, the buttocks, the
+            # rabbet and the keel (the Profile row)
+            with dxf.view("profile"):
+                for row in range(6):
+                    dxf.add_red_polyline(self.loft_line_n(row))
+
+            # the plan view: the half-breadths of the deck, the waterlines,
+            # the rabbet and the keel
+            with dxf.view("plan"):
+                for row in range(6, 16):
+                    dxf.add_red_polyline(self.loft_line_n(row))
+                for name in ("Rabbet Plan", "Profile Plan"):
+                    dxf.add_red_polyline(self.loft_line_n(self.line_to_index(name)))
             # the names of the waterlines drawn above (rows 7-15)
             self.plot_waterline_plan_labels(dxf, list(self._too["#"][7:16]))
 
             # the ghost line: plan view, profile view (the body lines have it
             # as points)
-            dxf.add_red_polyline(self.loft_ghost_plan_line())
-            dxf.add_red_polyline(self.loft_ghost_profile_line())
+            dxf.add_red_polyline(self.loft_ghost_plan_line(), view="plan")
+            dxf.add_red_polyline(self.loft_ghost_profile_line(), view="profile")
 
             # the diagonals in the plan view, below the plan centerline
             self.plot_diagonal_plan_lines(dxf)
@@ -207,7 +202,7 @@ if __name__ == "__main__":
     proj.save_body_lines_as(out("tutorial_project89_body.dxf"))
     print("Saved as:", out("tutorial_project89_body.dxf"))
     # the body line of single stations, every point labelled
-    for station in ("14", "16", "18"):
+    for station in ("14", "16", "18", "20"):
         filename = out("tutorial_project89_station%s.dxf" % station)
         proj.save_station_as(filename, station)
         print("Saved as:", filename)

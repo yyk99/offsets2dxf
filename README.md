@@ -240,6 +240,11 @@ and the sheer, rabbet and keel lines (`sheer=False`, `rabbet=False`,
 the base line, the waterlines, the centerline `CL`, the buttock lines and the
 diagonals.
 
+The lofted lines are in the DXF layers `red_profile_view`, `red_plan_view`
+and `red_body_view` (`DXF.add_red_polyline(poly, view=...)`, or a
+`with dxf.view("plan"):` block); `project89.py` and `projectbluemoon.py` use
+them, the other scripts draw into the layer `red`.
+
 Each tutorial script writes the full drawing, a variant with the body plan to
 the right, a split one and a body-lines-only file (with the grid, the sheer,
 rabbet and keel lines and the keel links).

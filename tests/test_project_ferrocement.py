@@ -158,7 +158,7 @@ class Test_ProjectFerrocement(unittest.TestCase):
             self.project.save_body_lines_as(out, "raw", "half")
             doc = ezdxf.readfile(out)
             self.assertEqual(ezdxf.units.MM, doc.units)
-            red = [e for e in doc.modelspace() if e.dxf.layer == "red"]
+            red = [e for e in doc.modelspace() if e.dxf.layer.startswith("red")]
             pts = [tuple(p)[:2] for e in red for p in e.points()]
             # the table values, in millimetres: the sheer at station 9 is
             # 1535 mm out and 2644 mm high
@@ -171,7 +171,7 @@ class Test_ProjectFerrocement(unittest.TestCase):
             pts = [
                 tuple(p)[:2]
                 for e in ezdxf.readfile(out).modelspace()
-                if e.dxf.layer == "red"
+                if e.dxf.layer.startswith("red")
                 for p in e.points()
             ]
             self.assertTrue(
@@ -191,7 +191,7 @@ class Test_ProjectFerrocement(unittest.TestCase):
             # the default is split: one polyline per station, two for the
             # midship station, and the sheer and keel lines of each side (no
             # rabbet)
-            red = [e for e in doc.modelspace() if e.dxf.layer == "red"]
+            red = [e for e in doc.modelspace() if e.dxf.layer.startswith("red")]
             self.assertEqual(14 + 2 + 2, len(red))
 
 

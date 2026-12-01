@@ -124,7 +124,7 @@ class Test_BlueMoonBodyLines(unittest.TestCase):
             self.project.save_body_lines_as(out, "raw", "both")
             self.assertTrue(os.path.exists(out))
             doc = ezdxf.readfile(out)
-            red = [e for e in doc.modelspace() if e.dxf.layer == "red"]
+            red = [e for e in doc.modelspace() if e.dxf.layer.startswith("red")]
             # one polyline per station, the sheer, rabbet and keel lines of each
             # side
             self.assertEqual(10 + 2 + 2 + 2, len(red))

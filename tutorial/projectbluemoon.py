@@ -72,10 +72,11 @@ class ProjectBlueMoon(table_of_offsets.Model):
     ]
     PLAN_ROWS = ["SHEER", "WL 2A", "WL 1A", "LWL", "WL 1B", "WL 2B"]
 
-    def plot_rows(self, dxf, rows):
-        """Draw the lines of the table rows named in ``rows``"""
+    def plot_rows(self, dxf, rows, view=None):
+        """Draw the lines of the table rows named in ``rows`` into the layer
+        of the ``view`` ("profile" or "plan")"""
         for name in rows:
-            dxf.add_red_polyline(self.loft_line_n(self.line_to_index(name)))
+            dxf.add_red_polyline(self.loft_line_n(self.line_to_index(name)), view=view)
 
     def diagonal_extension(self):
         """The diagonals reach 6" beyond the farthest hull point"""
@@ -132,7 +133,7 @@ class ProjectBlueMoon(table_of_offsets.Model):
         with self.open_dxf(filename_dxf) as dxf:
             self.plot_grid(dxf)
             # the half-breadths: the sheer and the waterlines
-            self.plot_rows(dxf, self.PLAN_ROWS)
+            self.plot_rows(dxf, self.PLAN_ROWS, "plan")
             self.plot_waterline_plan_labels(dxf)
             self.plot_sheer_end_lines(dxf)
             self.plot_diagonal_plan_lines(dxf)
@@ -179,9 +180,9 @@ class ProjectBlueMoon(table_of_offsets.Model):
         with self.open_dxf(filename_dxf) as dxf:
             self.plot_grid(dxf, **grid_options)
 
-            self.plot_rows(dxf, self.PROFILE_ROWS)
+            self.plot_rows(dxf, self.PROFILE_ROWS, "profile")
             # now half-breadth
-            self.plot_rows(dxf, self.PLAN_ROWS)
+            self.plot_rows(dxf, self.PLAN_ROWS, "plan")
             self.plot_waterline_plan_labels(dxf)
 
             # the keel and the rabbet, in the profile and plan views, as the

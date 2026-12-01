@@ -412,7 +412,7 @@ class Test_Transom(unittest.TestCase):
         class Dxf:
             lines = []
 
-            def add_red_polyline(self, poly):
+            def add_red_polyline(self, poly, view=None):
                 self.lines.append(poly)
 
         # the plan view: the half-breadth rows, in the order of their height
@@ -677,7 +677,7 @@ class Test_KeelAndRabbetLines(unittest.TestCase):
             def __init__(self):
                 self.lines = []
 
-            def add_red_polyline(self, line):
+            def add_red_polyline(self, line, view=None):
                 self.lines.append(line)
 
         m = self.model(self.GRID)
@@ -888,7 +888,7 @@ class Test_RabbetExtraPointsInViews(unittest.TestCase):
                 self.circles, self.texts, self.lines = [], [], []
                 self.layers = []
 
-            def add_red_polyline(self, line):
+            def add_red_polyline(self, line, view=None):
                 self.lines.append(line)
 
             def add_circle(self, center, radius, layer="red"):
@@ -974,7 +974,7 @@ class Test_ChineLine(unittest.TestCase):
             def __init__(self):
                 self.lines = []
 
-            def add_red_polyline(self, line):
+            def add_red_polyline(self, line, view=None):
                 self.lines.append(line)
 
             def text(self, *a, **kw):
@@ -1084,7 +1084,7 @@ class Test_ExtraPointsOfTheKeel(unittest.TestCase):
             def __init__(self):
                 self.texts = []
 
-            def add_red_polyline(self, line):
+            def add_red_polyline(self, line, view=None):
                 pass
 
             def add_circle(self, center, radius, layer="red"):
