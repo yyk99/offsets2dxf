@@ -29,6 +29,16 @@ class Test_TableOfOffsets(unittest.TestCase):
             0.0625, table_of_offsets.TableOfOffsets.offset2double("0-0-1-")
         )
 
+        f = table_of_offsets.TableOfOffsets.offset2double
+        self.assertEqual(-7.375, f("-0-7-3"))
+        self.assertEqual(-7.4375, f("-0-7-3+"))
+        self.assertEqual(-12.0, f("-1-0"))
+        self.assertEqual(-0.0625, f("-0-0-1-"))
+        with self.assertRaises(Exception):
+            f("--0-1")
+        with self.assertRaises(Exception):
+            f("-")
+
         with self.assertRaises(Exception):
             table_of_offsets.TableOfOffsets.offset2double("0-0-1--")
         with self.assertRaises(Exception):
@@ -541,8 +551,11 @@ class Test_StraightLine(unittest.TestCase):
             back = table_of_offsets.TableOfOffsets.offset2double(f(v, "ftin"))
             self.assertAlmostEqual(v, back, delta=1 / 32 + 1e-9)
         self.assertAlmostEqual(1.0, float(f(1.0, "mm")))  # not converted
-        with self.assertRaises(ValueError):
-            f(-1.0, "ftin")
+        self.assertEqual("-0-7-3", f(-7.375, "ftin"))
+        self.assertEqual("0-0-0", f(-0.01, "ftin"))
+        for v in (-0.5, -7.375, -47.9, -100.123):
+            back = table_of_offsets.TableOfOffsets.offset2double(f(v, "ftin"))
+            self.assertAlmostEqual(v, back, delta=1 / 32 + 1e-9)
 
     def test_ftin_by_station_positions(self):
         """the cells are interpolated by x, not by the column number"""

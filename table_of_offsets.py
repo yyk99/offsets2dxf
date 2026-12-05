@@ -106,8 +106,15 @@ class TableOfOffsets:
         ``1-10-2`` -> 12 + 10 + 2/8 = 22.25, ``0-1`` -> 1.0, ``1`` -> 12.0.
         A trailing ``+`` or ``-`` means plus/minus 1/16 inch:
         ``0-0-1+`` -> 0.1875, ``0-0-1-`` -> 0.0625.
+        A leading ``-`` makes the whole value negative (below the datum):
+        ``-0-7-3`` -> -7.375; the trailing ``+`` is then 1/16" more below:
+        ``-0-7-3+`` -> -7.4375.
         Raises an exception for a malformed string.
         """
+        if triplet.startswith("-"):
+            if triplet.startswith("--"):
+                raise ValueError("bad offset format: %r" % (triplet,))
+            return -TableOfOffsets.offset2double(triplet[1:])
         delta = 0
         if triplet[-1] == "-":
             delta = -1.0 / 16
@@ -196,9 +203,9 @@ STRAIGHT_LINE_MARKER = "straight"
 def length_to_offset(value: float, unit: str) -> str:
     """The inverse of ``offset_to_length``: the text of a table cell for
     ``value`` in the unit of the table (inches for ``ftin``). For ``"ftin"`` it is ``F-I-E`` rounded to 1/16" (a
-    trailing ``+`` is 1/16"), e.g. 3.5 -> ``0-3-4``; ValueError for a negative
-    value, which the notation cannot express. For the other units it is the
-    plain number."""
+    trailing ``+`` is 1/16"), e.g. 3.5 -> ``0-3-4``; a negative value has a
+    leading ``-``: -7.375 -> ``-0-7-3``. For the other units it is the plain
+    number."""
     if unit not in TableOfOffsets.UNITS:
         raise ValueError(
             "unknown unit %r, expected one of %s" % (unit, list(TableOfOffsets.UNITS))
@@ -206,7 +213,8 @@ def length_to_offset(value: float, unit: str) -> str:
     if unit != "ftin":
         return repr(round(value, 6))
     if value < 0:
-        raise ValueError("%r inches cannot be written as F-I-E" % (value,))
+        text = length_to_offset(-value, unit)
+        return text if text == "0-0-0" else "-" + text
     sixteenths = round(value * 16)
     eighths, plus = divmod(sixteenths, 2)
     feet, rest = divmod(eighths, 96)
@@ -1582,7 +1590,9 @@ class Model:
         limits the labels to these names (those of the lines that are drawn);
         default: all of ``waterlines_positions``."""
         names = list(self._too["#"])
-        for name in waterlines if waterlines is not None else self.waterlines_positions():
+        for name in (
+            waterlines if waterlines is not None else self.waterlines_positions()
+        ):
             row = self.waterline_row(name)
             if row not in names:
                 continue
